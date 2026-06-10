@@ -1,0 +1,32 @@
+# config/environment.yaml — YOUR Splunk environment, described once.
+# This file gets inlined into the system prompt. Fill it in accurately —
+# the quality of every SPL adaptation depends on it.
+
+indexes:
+  authentication: [duo_logs, okta_prod, wineventlog_security]
+  endpoint: [crowdstrike_fdr]
+  network: [pan_traffic, zscaler_web]
+  cloud: [aws_cloudtrail, azure_signin]
+
+sourcetypes:
+  duo: "duo:authentication"
+  okta: "OktaIM2:log"
+  windows_security: "XmlWinEventLog:Security"
+  crowdstrike: "crowdstrike:events:sensor"
+
+datamodels:
+  Authentication: { accelerated: true, lag_minutes: 5 }
+  Endpoint.Processes: { accelerated: false }   # rewrite to raw crowdstrike_fdr
+  Network_Traffic: { accelerated: true, lag_minutes: 10 }
+  Web: { accelerated: false }
+
+macro_overrides:
+  # ESCU macro name -> what to substitute in our environment
+  security_content_ctime: "convert timeformat=\"%Y-%m-%dT%H:%M:%S\" ctime({})"
+  security_content_summariesonly: "tstats summariesonly=true allow_old_summaries=true"
+  duo_authentication: "index=duo_logs sourcetype=\"duo:authentication\""
+
+notes:
+  - "We do not run Sysmon. Map any Sysmon-based process detections to CrowdStrike FDR fields (event_simpleName=ProcessRollup2)."
+  - "Service accounts matching svc_* generate heavy authentication noise — recommend exclusions when relevant."
+  - "All searches run on the prod search head cluster; respect the 7-day lookback cap."
